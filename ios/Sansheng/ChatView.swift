@@ -8,10 +8,12 @@ import SwiftUI
 
 struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
+    private let authViewModel: AuthViewModel?
     @State private var selectedRoom: ChatRoom?
     @State private var showingChatRoom = false
     
     init(authViewModel: AuthViewModel) {
+        self.authViewModel = authViewModel
         _viewModel = StateObject(wrappedValue: ChatViewModel(authViewModel: authViewModel))
     }
     
@@ -63,11 +65,16 @@ struct ChatView: View {
             .task {
                 await viewModel.fetchChatRooms()
             }
-            .navigationDestination(isPresented: $showingChatRoom) {
-                if let room = selectedRoom {
-                    ChatRoomView(room: room, authViewModel: ChatViewModel(authViewModel: AuthViewModel()).authViewModel ?? AuthViewModel())
+            .background(
+                NavigationLink(isActive: $showingChatRoom) {
+                    if let room = selectedRoom {
+                        ChatRoomView(room: room, authViewModel: authViewModel)
+                    }
+                } label: {
+                    EmptyView()
                 }
-            }
+                .hidden()
+            )
         }
     }
 }

@@ -8,7 +8,7 @@ import SwiftUI
 
 struct RegisterView: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var viewModel = AuthViewModel()
+    @EnvironmentObject var viewModel: AuthViewModel
     @State private var username = ""
     @State private var password = ""
     @State private var confirmPassword = ""
@@ -140,4 +140,5 @@ struct RegisterView: View {
 
 #Preview {
     RegisterView()
+        .environmentObject(AuthViewModel())
 }

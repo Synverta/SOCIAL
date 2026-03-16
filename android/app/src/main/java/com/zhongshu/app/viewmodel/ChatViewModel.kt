@@ -33,8 +33,8 @@ class ChatViewModel : ViewModel() {
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages
 
-    // API 基础 URL
-    private val baseUrl = "http://localhost:8080/api"
+    // API 基础 URL（Android 模拟器访问宿主机请使用 10.0.2.2）
+    private val baseUrl = "http://10.0.2.2:3000/api"
 
     /**
      * 获取群聊列表

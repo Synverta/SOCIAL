@@ -7,118 +7,22 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var appState: AppState
-    @State private var selectedTab = 0
-    @State private var showingCreateActivity = false
-    
+
     var body: some View {
-        Group {
-            if appState.currentUser == nil {
-                LoginView()
-            } else {
-                MainTabView(selectedTab: $selectedTab)
-                    .sheet(isPresented: $showingCreateActivity) {
-                        CreateActivityView()
-                    }
+        NavigationView {
+            List(appState.activities) { activity in
+                Text(activity.title)
+                    .font(.headline)
+                if let location = activity.location {
+                    Text(location)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
+            .navigationTitle("活动")
         }
         .task {
-            if appState.currentUser != nil {
-                await appState.fetchActivities()
-            }
-        }
-    }
-}
-
-// MARK: - 登录界面
-struct LoginView: View {
-    @EnvironmentObject var appState: AppState
-    @State private var username = ""
-    @State private var isLoading = false
-    @State private var errorMessage = ""
-    
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("三省六部")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-            
-            Text("活动 · 群聊 · 照片归档")
-                .foregroundColor(.secondary)
-            
-            TextField("用户名", text: $username)
-                .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding()
-            
-            Button(action: login) {
-                if isLoading {
-                    ProgressView()
-                } else {
-                    Text("登录 / 注册")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.blue)
-                        .foregroundColor(.white)
-                        .cornerRadius(10)
-                }
-            }
-            .disabled(username.isEmpty || isLoading)
-            
-            if !errorMessage.isEmpty {
-                Text(errorMessage)
-                    .foregroundColor(.red)
-                    .font(.caption)
-            }
-        }
-        .padding()
-    }
-    
-    func login() {
-        isLoading = true
-        errorMessage = ""
-        
-        Task {
-            do {
-                // 简化：直接创建/获取用户
-                let user = User(id: UUID().uuidString, username: username, avatarUrl: nil)
-                appState.saveUser(user)
-            } catch {
-                errorMessage = "登录失败：\(error.localizedDescription)"
-            }
-            isLoading = false
-        }
-    }
-}
-
-// MARK: - 主标签页
-struct MainTabView: View {
-    @Binding var selectedTab: Int
-    
-    var body: some View {
-        TabView(selection: $selectedTab) {
-            ActivityListView()
-                .tabItem {
-                    Label("活动", systemImage: "calendar")
-                }
-                .tag(0)
-            
-            ChatListView()
-                .tabItem {
-                    Label("消息", systemImage: "message")
-                }
-                .tag(1)
-            
-            PhotoGalleryView()
-                .tabItem {
-                    Label("照片", systemImage: "photo.on.rectangle")
-                }
-                .tag(2)
-            
-            ProfileView()
-                .tabItem {
-                    Label("我的", systemImage: "person")
-                }
-                .tag(3)
+            await appState.fetchActivities()
         }
     }
 }
@@ -179,7 +83,7 @@ struct CreateActivityView: View {
             Form {
                 Section(header: Text("基本信息")) {
                     TextField("活动标题", text: $title)
-                    TextField("活动描述", text: $description, axis: .vertical)
+                    TextField("活动描述", text: $description)
                 }
                 
                 Section(header: Text("地点与时间")) {
@@ -235,7 +139,7 @@ struct ActivityDetailView: View {
     
     var body: some View {
         TabView(selection: $selectedTab) {
-            ChatView(activityId: activity.id)
+            ChatView(authViewModel: AuthViewModel())
                 .tabItem {
                     Label("群聊", systemImage: "message.fill")
                 }
@@ -254,88 +158,6 @@ struct ActivityDetailView: View {
                 .tag(2)
         }
         .navigationTitle(activity.title)
-    }
-}
-
-// MARK: - 聊天界面
-struct ChatView: View {
-    let activityId: String
-    @EnvironmentObject var appState: AppState
-    @State private var messages: [Message] = []
-    @State private var newMessage = ""
-    @State private var websocketTask: Task<Void, Never>?
-    
-    var body: some View {
-        VStack {
-            List {
-                ForEach(messages) { message in
-                    MessageBubble(message: message)
-                }
-            }
-            
-            HStack {
-                TextField("输入消息...", text: $newMessage)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                
-                Button(action: sendMessage) {
-                    Image(systemName: "paperplane")
-                        .foregroundColor(.blue)
-                }
-                .disabled(newMessage.isEmpty)
-            }
-            .padding()
-        }
-        .task {
-            await loadMessages()
-            connectWebSocket()
-        }
-    }
-    
-    func loadMessages() async {
-        do {
-            messages = try await appState.apiService.getMessages(activityId)
-        } catch {
-            print("Failed to load messages: \(error)")
-        }
-    }
-    
-    func connectWebSocket() {
-        // WebSocket 连接实现
-        print("Connecting to WebSocket for activity: \(activityId)")
-    }
-    
-    func sendMessage() {
-        guard !newMessage.isEmpty else { return }
-        
-        Task {
-            do {
-                try await appState.apiService.sendMessage(
-                    activityId,
-                    userId: appState.currentUser?.id ?? "",
-                    content: newMessage
-                )
-                newMessage = ""
-                await loadMessages()
-            } catch {
-                print("Failed to send message: \(error)")
-            }
-        }
-    }
-}
-
-struct MessageBubble: View {
-    let message: Message
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(message.username ?? "用户")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            Text(message.content)
-                .padding(10)
-                .background(Color.gray.opacity(0.2))
-                .cornerRadius(10)
-        }
     }
 }
 
@@ -415,7 +237,7 @@ struct ChatListView: View {
     var body: some View {
         NavigationView {
             List(appState.activities) { activity in
-                NavigationLink(destination: ChatView(activityId: activity.id)) {
+                NavigationLink(destination: ChatView(authViewModel: AuthViewModel())) {
                     VStack(alignment: .leading) {
                         Text(activity.title)
                             .font(.headline)

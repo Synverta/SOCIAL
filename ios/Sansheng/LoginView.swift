@@ -7,7 +7,7 @@
 import SwiftUI
 
 struct LoginView: View {
-    @StateObject private var viewModel = AuthViewModel()
+    @EnvironmentObject var viewModel: AuthViewModel
     @State private var username = ""
     @State private var password = ""
     @State private var showingRegister = false
@@ -102,9 +102,12 @@ struct LoginView: View {
                 Spacer()
             }
             .navigationBarHidden(true)
-            .navigationDestination(isPresented: $showingRegister) {
-                RegisterView()
-            }
+            .background(
+                NavigationLink(destination: RegisterView().environmentObject(viewModel), isActive: $showingRegister) {
+                    EmptyView()
+                }
+                .hidden()
+            )
             .alert("提示", isPresented: $showAlert) {
                 Button("确定", role: .cancel) { }
             } message: {
@@ -118,9 +121,8 @@ struct LoginView: View {
             await viewModel.login(username: username, password: password)
             
             if viewModel.isLoggedIn {
-                // 登录成功，跳转到主界面
                 await MainActor.run {
-                    showingRegister = false // 用于触发导航
+                    showingRegister = false
                 }
             } else {
                 await MainActor.run {
@@ -133,4 +135,5 @@ struct LoginView: View {
 
 #Preview {
     LoginView()
+        .environmentObject(AuthViewModel())
 }

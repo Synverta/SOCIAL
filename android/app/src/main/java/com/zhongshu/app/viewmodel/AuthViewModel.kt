@@ -27,8 +27,8 @@ class AuthViewModel : ViewModel() {
     private val _currentUser = MutableStateFlow<User?>(null)
     val currentUser: StateFlow<User?> = _currentUser
 
-    // API 基础 URL（根据实际部署修改）
-    private val baseUrl = "http://localhost:8080/api"
+    // API 基础 URL（Android 模拟器访问宿主机请使用 10.0.2.2）
+    private val baseUrl = "http://10.0.2.2:3000/api"
 
     /**
      * 用户登录

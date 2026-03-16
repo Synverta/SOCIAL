@@ -29,7 +29,7 @@ struct SearchView: View {
                         .foregroundColor(.secondary)
                     
                     TextField("搜索活动、用户、照片", text: $searchText)
-                        .onChange(of: searchText) { _, newValue in
+                        .onChange(of: searchText) { newValue in
                             Task {
                                 if newValue.count >= 1 {
                                     await performSearch(query: newValue)

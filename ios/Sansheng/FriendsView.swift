@@ -155,7 +155,7 @@ struct AddFriendView: View {
             List {
                 Section(header: Text("搜索用户")) {
                     TextField("用户名", text: $username)
-                        .onChange(of: username) { _, newValue in
+                        .onChange(of: username) { newValue in
                             Task {
                                 if newValue.count >= 2 {
                                     await searchUsers(query: newValue)
@@ -180,7 +180,7 @@ struct AddFriendView: View {
                 }
                 
                 Section(header: Text("验证消息")) {
-                    TextField("你好，我是...", text: $message, axis: .vertical)
+                    TextField("你好，我是...", text: $message)
                 }
             }
             .navigationTitle("添加好友")
@@ -222,12 +222,6 @@ struct FriendRequest: Identifiable, Codable {
     let avatarUrl: String?
     let message: String?
     let createdAt: String
-}
-
-struct User: Identifiable, Codable {
-    let id: String
-    let username: String
-    let avatarUrl: String?
 }
 
 #Preview {

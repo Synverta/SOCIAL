@@ -35,7 +35,7 @@ struct ChatRoomView: View {
                     }
                     .padding(.vertical)
                 }
-                .onChange(of: viewModel.messages.count) { _, newValue in
+                .onChange(of: viewModel.messages.count) { newValue in
                     if newValue > 0 {
                         scrollToBottom(proxy: proxy)
                     }

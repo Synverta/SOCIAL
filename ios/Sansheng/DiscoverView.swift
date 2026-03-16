@@ -212,7 +212,7 @@ struct ActivityCard: View {
                 }
                 
                 HStack {
-                    Label("\(activity.memberCount ?? 0)人", systemImage: "person.2")
+                    Label("\(activity.members.count)人", systemImage: "person.2")
                         .font(.caption)
                         .foregroundColor(.secondary)
                     Spacer()

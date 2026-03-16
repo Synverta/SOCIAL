@@ -20,45 +20,48 @@ struct RecommendView: View {
     
     var body: some View {
         NavigationView {
-            RefreshableScrollView {
-                await loadData()
-            } state: $refreshState {
-                VStack(alignment: .leading, spacing: 20) {
-                    // 每日推荐
-                    DailyRecommendationSection()
-                    
-                    // 基于兴趣推荐
-                    if !recommendedActivities.isEmpty {
-                        SectionView(title: "⭐ 为你推荐", showMore: false) {
-                            LazyVStack(spacing: 12) {
-                                ForEach(recommendedActivities) { activity in
-                                    RecommendedActivityCard(activity: activity)
+            Group {
+                RefreshableScrollView(
+                    onRefresh: { await loadData() },
+                    state: $refreshState
+                ) {
+                    VStack(alignment: .leading, spacing: 20) {
+                        // 每日推荐
+                        DailyRecommendationSection()
+
+                        // 基于兴趣推荐
+                        if !recommendedActivities.isEmpty {
+                            SectionView(title: "⭐ 为你推荐", showMore: false) {
+                                LazyVStack(spacing: 12) {
+                                    ForEach(recommendedActivities) { activity in
+                                        RecommendedActivityCard(activity: activity)
+                                    }
                                 }
+                                .padding(.horizontal)
                             }
-                            .padding(.horizontal)
                         }
-                    }
-                    
-                    // 可能认识的人
-                    if !recommendedUsers.isEmpty {
-                        SectionView(title: "👥 可能认识的人", showMore: false) {
-                            LazyVStack(spacing: 12) {
-                                ForEach(recommendedUsers) { user in
-                                    RecommendedUserRow(user: user)
+
+                        // 可能认识的人
+                        if !recommendedUsers.isEmpty {
+                            SectionView(title: "👥 可能认识的人", showMore: false) {
+                                LazyVStack(spacing: 12) {
+                                    ForEach(recommendedUsers) { user in
+                                        RecommendedUserRow(user: user)
+                                    }
                                 }
+                                .padding(.horizontal)
                             }
-                            .padding(.horizontal)
                         }
+
+                        // 空状态
+                        if recommendedActivities.isEmpty && recommendedUsers.isEmpty {
+                            EmptyStateView()
+                        }
+
+                        Spacer(minLength: 20)
                     }
-                    
-                    // 空状态
-                    if recommendedActivities.isEmpty && recommendedUsers.isEmpty {
-                        EmptyStateView()
-                    }
-                    
-                    Spacer(minLength: 20)
+                    .padding(.vertical)
                 }
-                .padding(.vertical)
             }
             .navigationTitle("推荐")
             .task {
@@ -250,38 +253,62 @@ struct EmptyStateView: View {
 struct RefreshableScrollView<Content: View>: UIViewRepresentable {
     let onRefresh: () async -> Void
     @Binding var state: RecommendView.RefreshState
-    @ViewBuilder let content: Content
-    
+    let content: Content
+
+    init(
+        onRefresh: @escaping () async -> Void,
+        state: Binding<RecommendView.RefreshState>,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.onRefresh = onRefresh
+        self._state = state
+        self.content = content()
+    }
+
     func makeUIView(context: Context) -> UIScrollView {
         let scrollView = UIScrollView()
         scrollView.refreshControl = context.coordinator.refreshControl
+
+        let hostingController = UIHostingController(rootView: content)
+        scrollView.addSubview(hostingController.view)
+        context.coordinator.hostingController = hostingController
+
         return scrollView
     }
-    
+
     func updateUIView(_ uiView: UIScrollView, context: Context) {
         context.coordinator.onRefresh = onRefresh
         context.coordinator.state = state
+
+        if let hostingController = context.coordinator.hostingController {
+            hostingController.rootView = content
+            hostingController.view.frame = uiView.bounds
+            uiView.contentSize = hostingController.view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        }
     }
-    
+
     func makeCoordinator() -> Coordinator {
         Coordinator(state: $state)
     }
-    
+
     class Coordinator: NSObject {
         let refreshControl = UIRefreshControl()
         var onRefresh: () async -> Void = {}
         @Binding var state: RecommendView.RefreshState
-        
+        var hostingController: UIHostingController<Content>?
+
         init(state: Binding<RecommendView.RefreshState>) {
             _state = state
             super.init()
             refreshControl.addTarget(self, action: #selector(refresh), for: .valueChanged)
         }
-        
+
         @objc func refresh() {
             Task {
                 await onRefresh()
-                refreshControl.endRefreshing()
+                DispatchQueue.main.async {
+                    self.refreshControl.endRefreshing()
+                }
             }
         }
     }
@@ -306,4 +333,5 @@ struct RecommendedUser: Identifiable {
 #Preview {
     RecommendView()
         .environmentObject(AppState())
+        .environmentObject(AuthViewModel())
 }
